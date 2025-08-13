@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+SIMULADOR DE EXPRESSÕES REGULARES
+================================================================================
+Descrição: Este simulador permite testar expressões regulares (regex) de forma
+           interativa, destacando matches no texto e exibindo detalhes dos
+           resultados encontrados. Inclui exemplos práticos e flags opcionais.
+
+Criadores: Lucas Cronemberger, Victor Zucherato, Leonardo Cenedes
+================================================================================
+-->
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Expressões Regulares</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; }
+        input, textarea { width: 100%; padding: 5px; margin: 5px 0; font-family: monospace; }
+        textarea { height: 100px; resize: vertical; }
+        button { padding: 5px 10px; margin: 5px; }
+        .resultado { border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
+        .correspondencia { background-color: yellow; }
+        .erro { color: red; }
+        .exemplo { cursor: pointer; padding: 5px; border: 1px solid #ddd; margin: 2px; display: inline-block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Simulador de Expressões Regulares</h1>
+        
+        <div>
+            <label>Padrão (Regex):</label>
+            <input type="text" id="padrao" placeholder="Ex: \d+">
+        </div>
+        
+        <div>
+            <label>Texto:</label>
+            <textarea id="textoTeste" placeholder="Digite o texto...">Exemplo 123 teste@email.com</textarea>
+        </div>
+        
+        <div>
+            <label>
+                <input type="checkbox" id="flagGlobal" checked> Global (g)
+            </label>
+            <label>
+                <input type="checkbox" id="flagIgnorarCaixa"> Ignorar Maiúsculas/Minúsculas (i)
+            </label>
+            <label>
+                <input type="checkbox" id="flagMultilinha"> Multilinha (m)
+            </label>
+        </div>
+        
+        <div>
+            <button onclick="executarRegex()">Executar</button>
+            <button onclick="limparTudo()">Limpar</button>
+            <button onclick="testarCorrespondencia()">Testar Correspondência</button>
+        </div>
+        
+        <div class="resultado">
+            <strong>Resultado:</strong>
+            <div id="resultadoDestacado">Execute uma busca...</div>
+        </div>
+        
+        <div class="resultado">
+            <strong>Correspondências:</strong>
+            <pre id="resultadoCorrespondencias">Nenhuma correspondência ainda.</pre>
+        </div>
+        
+        <div class="resultado">
+            <strong>Detalhes:</strong>
+            <pre id="resultadoDetalhes">Execute uma busca...</pre>
+        </div>
+        
+        <h3>Exemplos:</h3>
+        <div>
+            <div class="exemplo" onclick="carregarExemplo('\\\\d+', 'Números: 123, 456')">\\d+ - números</div>
+            <div class="exemplo" onclick="carregarExemplo('\\\\w+@\\\\w+\\\\.\\\\w+', 'Email: test@email.com')">\\w+@\\w+\\.\\w+ - emails</div>
+            <div class="exemplo" onclick="carregarExemplo('\\\\b\\\\w{4,}\\\\b', 'palavra pequena grande')">\\b\\w{4,}\\b - palavras 4+ letras</div>
+            <div class="exemplo" onclick="carregarExemplo('#[0-9A-Fa-f]{6}', 'Cor: #FF5733')">\\#[0-9A-Fa-f]{6} - cores hex</div>
+        </div>
+    </div>
+
+    <script>
+        function obterFlags() {
+            let flags = '';
+            if (document.getElementById('flagGlobal').checked) flags += 'g';
+            if (document.getElementById('flagIgnorarCaixa').checked) flags += 'i';
+            if (document.getElementById('flagMultilinha').checked) flags += 'm';
+            return flags;
+        }
+
+        function executarRegex() {
+            const padrao = document.getElementById('padrao').value;
+            const textoTeste = document.getElementById('textoTeste').value;
+            const flags = obterFlags();
+
+            if (!padrao) {
+                mostrarErro('Digite um padrão regex.');
+                return;
+            }
+
+            try {
+                const regex = new RegExp(padrao, flags);
+                const correspondencias = [];
+                let correspondencia;
+                
+                if (flags.includes('g')) {
+                    while ((correspondencia = regex.exec(textoTeste)) !== null) {
+                        correspondencias.push({
+                            correspondencia: correspondencia[0],
+                            indice: correspondencia.index,
+                            grupos: correspondencia.slice(1)
+                        });
+                        if (correspondencia.index === regex.lastIndex) regex.lastIndex++;
+                    }
+                } else {
+                    correspondencia = regex.exec(textoTeste);
+                    if (correspondencia) {
+                        correspondencias.push({
+                            correspondencia: correspondencia[0],
+                            indice: correspondencia.index,
+                            grupos: correspondencia.slice(1)
+                        });
+                    }
+                }
+
+                exibirResultados(correspondencias, textoTeste, regex);
+            } catch (erro) {
+                mostrarErro(`Erro: ${erro.message}`);
+            }
+        }
+
+        function exibirResultados(correspondencias, textoOriginal, regex) {
+            // Texto com destaque
+            let textoDestacado = textoOriginal;
+            if (correspondencias.length > 0) {
+                correspondencias.sort((a, b) => b.indice - a.indice);
+                correspondencias.forEach(objCorrespondencia => {
+                    const antes = textoDestacado.substring(0, objCorrespondencia.indice);
+                    const correspondencia = `<span class="correspondencia">${escaparHtml(objCorrespondencia.correspondencia)}</span>`;
+                    const depois = textoDestacado.substring(objCorrespondencia.indice + objCorrespondencia.correspondencia.length);
+                    textoDestacado = antes + correspondencia + depois;
+                });
+            }
+            document.getElementById('resultadoDestacado').innerHTML = textoDestacado;
+
+            // Lista correspondências
+            let textoCorrespondencias = `Total: ${correspondencias.length}\n\n`;
+            correspondencias.reverse();
+            correspondencias.forEach((objCorrespondencia, indice) => {
+                textoCorrespondencias += `${indice + 1}: "${objCorrespondencia.correspondencia}" (pos: ${objCorrespondencia.indice})\n`;
+                if (objCorrespondencia.grupos.length > 0) {
+                    objCorrespondencia.grupos.forEach((grupo, indiceGrupo) => {
+                        if (grupo !== undefined) {
+                            textoCorrespondencias += `  Grupo ${indiceGrupo + 1}: "${grupo}"\n`;
+                        }
+                    });
+                }
+            });
+            document.getElementById('resultadoCorrespondencias').textContent = textoCorrespondencias;
+
+            // Detalhes
+            let detalhes = `Padrão: ${regex.source}\nFlags: ${regex.flags || 'nenhuma'}\n`;
+            detalhes += correspondencias.length > 0 ? `CORRESPONDÊNCIA (${correspondencias.length})` : 'SEM CORRESPONDÊNCIA';
+            document.getElementById('resultadoDetalhes').textContent = detalhes;
+        }
+
+        function testarCorrespondencia() {
+            const padrao = document.getElementById('padrao').value;
+            const textoTeste = document.getElementById('textoTeste').value;
+            const flags = obterFlags().replace('g', '');
+
+            if (!padrao) {
+                mostrarErro('Digite um padrão regex.');
+                return;
+            }
+
+            try {
+                const regex = new RegExp(padrao, flags);
+                const temCorrespondencia = regex.test(textoTeste);
+                document.getElementById('resultadoDetalhes').textContent = `Teste: ${temCorrespondencia ? 'VERDADEIRO' : 'FALSO'}`;
+                document.getElementById('resultadoCorrespondencias').textContent = temCorrespondencia ? 'Correspondência!' : 'Sem correspondência';
+            } catch (erro) {
+                mostrarErro(`Erro: ${erro.message}`);
+            }
+        }
+
+        function limparTudo() {
+            document.getElementById('padrao').value = '';
+            document.getElementById('textoTeste').value = '';
+            document.getElementById('resultadoDestacado').textContent = 'Execute uma busca...';
+            document.getElementById('resultadoCorrespondencias').textContent = 'Nenhuma correspondência ainda.';
+            document.getElementById('resultadoDetalhes').textContent = 'Execute uma busca...';
+        }
+
+        function carregarExemplo(padrao, texto) {
+            document.getElementById('padrao').value = padrao;
+            document.getElementById('textoTeste').value = texto;
+            executarRegex();
+        }
+
+        function mostrarErro(mensagem) {
+            document.getElementById('resultadoCorrespondencias').innerHTML = `<span class="erro">${mensagem}</span>`;
+            document.getElementById('resultadoDetalhes').innerHTML = `<span class="erro">${mensagem}</span>`;
+        }
+
+        function escaparHtml(texto) {
+            const div = document.createElement('div');
+            div.textContent = texto;
+            return div.innerHTML;
+        }
+
+        // Enter para executar
+        document.getElementById('padrao').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') executarRegex();
+        });
+    </script>
+</body>
+</html>
